@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Portail Citoyen – Demandes & Signalements | RF</title>
+  <style>
+    /* --------- RESET & THEME --------- */
+    :root{
+      --bg:#0f172a;         /* slate-900 */
+      --panel:#111827;      /* gray-900 */
+      --muted:#1f2937;      /* gray-800 */
+      --accent:#06b6d4;     /* cyan-500 */
+      --accent-2:#22d3ee;   /* cyan-400 */
+      --text:#e5e7eb;       /* gray-200 */
+      --subtext:#9ca3af;    /* gray-400 */
+      --ok:#10b981;         /* emerald-500 */
+      --warn:#f59e0b;       /* amber-500 */
+      --err:#ef4444;        /* red-500 */
+      --ring: 0 0 0 3px rgba(34,211,238,.25);
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji","Segoe UI Emoji";
+      background:linear-gradient(180deg, var(--bg), #0b1220 50%, var(--bg));
+      color:var(--text);
+    }
+
+    /* --------- LAYOUT --------- */
+    .container{max-width:1100px;margin:40px auto;padding:0 16px}
+    header.app{display:flex;align-items:center;gap:12px;margin-bottom:20px}
+    header.app .brand{
+      display:grid;place-items:center;width:46px;height:46px;border-radius:12px;
+      background: radial-gradient(120% 120% at 20% 20%, var(--accent-2), var(--accent));
+      box-shadow:0 10px 30px rgba(34,211,238,.25);
+      font-weight:800;color:#06252c;letter-spacing:.5px
+    }
+    header.app h1{font-size:1.45rem;margin:0}
+    header.app p{margin:0;color:var(--subtext)}
+
+    .card{background: linear-gradient(180deg, var(--panel), #0e1626); border:1px solid rgba(255,255,255,.06); border-radius:16px; box-shadow: 0 10px 30px rgba(0,0,0,.35)}
+    .card .inner{padding:18px}
+
+    /* Tabs */
+    .tabs{display:flex;gap:8px;padding:8px;background:rgba(255,255,255,.03);border-radius:12px;margin-bottom:14px;flex-wrap:wrap}
+    .tab{cursor:pointer; padding:10px 14px; border-radius:10px; border:1px solid rgba(255,255,255,.06); background:var(--muted); color:var(--text); opacity:.8; user-select:none}
+    .tab.active{background:linear-gradient(180deg, #0b2b35, #0a2330); border-color:rgba(34,211,238,.35); opacity:1; box-shadow: var(--ring)}
+
+    /* Grid */
+    .grid{display:grid; gap:14px}
+    @media (min-width: 820px){ .grid{ grid-template-columns: 2fr 1fr } }
+
+    /* Form */
+    form{display:grid; gap:14px}
+    .row{display:grid; gap:8px}
+    label{font-weight:600}
+    input[type="text"], input[type="email"], input[type="datetime-local"], select, textarea{
+      width:100%; padding:12px 12px; background: #0b1220; color:var(--text); border:1px solid rgba(255,255,255,.08); border-radius:10px; outline:none; transition:.15s;
+    }
+    textarea{min-height:120px}
+    input:focus, textarea:focus, select:focus{ box-shadow: var(--ring); border-color: var(--accent-2) }
+    .help{color:var(--subtext); font-size:.9rem}
+    .counter{font-size:.85rem; color:var(--subtext)}
+    .error{color:var(--err); font-size:.9rem}
+
+    /* Buttons */
+    .btn{ display:inline-flex; align-items:center; gap:10px; border:1px solid rgba(255,255,255,.12); padding:10px 14px; border-radius:10px; cursor:pointer; user-select:none; background:#0b1220; color:var(--text) }
+    .btn.primary{ background: linear-gradient(180deg, #0d3744, #0a2631); border-color: rgba(34,211,238,.35) }
+    .btn.success{ background: linear-gradient(180deg, #094031, #082b22); border-color: rgba(16,185,129,.35) }
+    .btn.warn{ background: linear-gradient(180deg, #422a09, #2b1c08); border-color: rgba(245,158,11,.35) }
+    .btn:focus{ box-shadow: var(--ring) }
+    .btn[disabled]{opacity:.6; cursor:not-allowed}
+
+    /* Progress */
+    .progress{height:10px; background: rgba(255,255,255,.06); border-radius:999px; overflow:hidden}
+    .progress > div{height:100%; width:0%; background: linear-gradient(90deg, var(--accent), var(--accent-2)); transition: width .25s ease}
+
+    /* Preview */
+    .preview{ background:#0b1220; border:1px dashed rgba(255,255,255,.15); border-radius:12px; padding:12px; font-size:.95rem }
+    .preview h3{margin-top:0}
+
+    /* Footer */
+    footer{margin-top:18px; color:var(--subtext); text-align:center}
+
+    /* Toast */
+    .toast{ position: fixed; bottom: 18px; right: 18px; background:#0b1220; border:1px solid rgba(255,255,255,.15); color:var(--text); padding:12px 14px; border-radius:10px; box-shadow:0 10px 20px rgba(0,0,0,.4); display:none }
+  </style>
+
+  <!-- jQuery CDN (Forumactif l'autorise dans les pages HTML) -->
+  <script src="https://code.jquery.com/jquery-3.7.1.min.js" integrity="sha256-/JqT3SQfawRcv/BIHPThkBvs0OEvtFFmqPF/lYI/Cxo=" crossorigin="anonymous"></script>
+</head>
+<body>
+  <!--
+    ÉPREUVE ST – Page HTML complète, intégrable Forumactif
+    - Utilise HTML, CSS, JavaScript & jQuery
+    - Utile aux citoyens : Portail de demandes (documents), signalements, rendez-vous
+    - Accessible, responsive, avec validation, autosave localStorage, export JSON & impression
+
+    INTEGRATION FORUMACTIF :
+    - Si vous activez « Inclure l'entête et le bas de page » dans le PA → gardez tel quel.
+    - Si vous la désactivez (page 100% autonome) → garder également ce fichier, il contient <head> et <body>.
+  -->
+
+  <div class="container">
+    <header class="app" role="banner">
+      <div class="brand" aria-hidden="true">RF</div>
+      <div>
+        <h1>Portail Citoyen – Demandes & Signalements</h1>
+        <p>Un guichet unique pour vos démarches auprès de la République (non-officiel, démonstration technique).</p>
+      </div>
+    </header>
+
+    <div class="grid">
+      <!-- LEFT: FORM CARD -->
+      <section class="card" aria-labelledby="formTitle">
+        <div class="inner">
+          <div class="tabs" role="tablist" aria-label="Types de démarche">
+            <button class="tab active" role="tab" aria-selected="true" data-tab="doc">Demande de document</button>
+            <button class="tab" role="tab" aria-selected="false" data-tab="issue">Signalement</button>
+            <button class="tab" role="tab" aria-selected="false" data-tab="rdv">Prise de rendez-vous</button>
+          </div>
+
+          <div class="progress" aria-label="Progression du formulaire"><div id="progressBar"></div></div>
+
+          <h2 id="formTitle" style="margin:14px 0 0 0">Formulaire</h2>
+          <p class="help">Les champs marqués d’un astérisque (*) sont obligatoires. Vos données restent sur votre appareil jusqu’à l’envoi.</p>
+
+          <form id="citizenForm" novalidate>
+            <!-- Démarche (rempli par l'onglet) -->
+            <input type="hidden" id="typeDemarche" name="typeDemarche" value="doc" />
+
+            <div class="row">
+              <label for="nom">Nom et prénom *</label>
+              <input id="nom" name="nom" type="text" autocomplete="name" required placeholder="Ex: Alex Dupont" />
+              <div class="error" data-for="nom"></div>
+            </div>
+
+            <div class="row">
+              <label for="email">Email *</label>
+              <input id="email" name="email" type="email" autocomplete="email" required placeholder="exemple@mail.fr" />
+              <div class="error" data-for="email"></div>
+            </div>
+
+            <div class="row only-doc">
+              <label for="document">Type de document demandé *</label>
+              <select id="document" name="document" required>
+                <option value="">Sélectionner…</option>
+                <option>Attestation d’inscription</option>
+                <option>Casier administratif RF</option>
+                <option>Justificatif d’activité</option>
+                <option>Autre (préciser ci-dessous)</option>
+              </select>
+              <div class="error" data-for="document"></div>
+            </div>
+
+            <div class="row only-issue" hidden>
+              <label for="categorie">Catégorie de signalement *</label>
+              <select id="categorie" name="categorie">
+                <option value="">Sélectionner…</option>
+                <option>Bug du forum</option>
+                <option>Abus/Comportement</option>
+                <option>Usurpation/Compte</option>
+                <option>Autre</option>
+              </select>
+              <div class="error" data-for="categorie"></div>
+            </div>
+
+            <div class="row only-rdv" hidden>
+              <label for="slot">Créneau souhaité *</label>
+              <input id="slot" name="slot" type="datetime-local" />
+              <div class="help">Les rendez-vous sont traités sous 72h ouvrées.</div>
+              <div class="error" data-for="slot"></div>
+            </div>
+
+            <div class="row">
+              <label for="message">Détails / motivation *</label>
+              <textarea id="message" name="message" maxlength="600" required placeholder="Expliquez votre demande de façon précise et courtoise…"></textarea>
+              <div class="counter"><span id="charLeft">600</span> caractères restants</div>
+              <div class="error" data-for="message"></div>
+            </div>
+
+            <div class="row">
+              <label><input id="consent" type="checkbox" /> J’accepte que ma demande soit transmise aux services compétents *</label>
+              <div class="error" data-for="consent"></div>
+            </div>
+
+            <div style="display:flex; gap:8px; flex-wrap:wrap">
+              <button type="button" class="btn" id="draftBtn" title="Sauvegarder localement">💾 Sauvegarder</button>
+              <button type="button" class="btn warn" id="resetBtn" title="Effacer le formulaire">🗑️ Réinitialiser</button>
+              <button type="button" class="btn" id="exportBtn" title="Exporter en JSON">📦 Export JSON</button>
+              <button type="button" class="btn" id="printBtn" title="Imprimer le récapitulatif">🖨️ Imprimer</button>
+              <button type="submit" class="btn primary" id="submitBtn">📬 Prévisualiser & Envoyer</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- RIGHT: PREVIEW / AIDE -->
+      <aside class="card" aria-labelledby="asideTitle">
+        <div class="inner">
+          <h2 id="asideTitle">Aperçu en direct</h2>
+          <div class="preview" id="livePreview" aria-live="polite"></div>
+          <hr style="border:0;border-top:1px solid rgba(255,255,255,.1); margin:14px 0" />
+          <h3>Conseils</h3>
+          <ul>
+            <li>Restez concis et précis dans vos explications.</li>
+            <li>Les demandes incomplètes prennent plus de temps à être traitées.</li>
+            <li>Vous pouvez sauvegarder localement puis revenir plus tard.</li>
+          </ul>
+        </div>
+      </aside>
+    </div>
+
+    <footer>
+      Démonstration technique – Service Technique RF · Construit avec HTML · CSS · JavaScript · jQuery
+    </footer>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function(){
+      const $tabs = $(".tab");
+      const $form = $("#citizenForm");
+      const $preview = $("#livePreview");
+      const MAX = 600;
+
+      /* ---------- Tabs logic ---------- */
+      $tabs.on("click", function(){
+        $tabs.removeClass("active").attr("aria-selected","false");
+        const tab = $(this).data("tab");
+        $(this).addClass("active").attr("aria-selected","true");
+        $("#typeDemarche").val(tab);
+        $(".only-doc, .only-issue, .only-rdv").attr("hidden", true);
+        if(tab === 'doc') $(".only-doc").attr("hidden", false);
+        if(tab === 'issue') $(".only-issue").attr("hidden", false);
+        if(tab === 'rdv') $(".only-rdv").attr("hidden", false);
+        renderPreview();
+        updateProgress();
+      });
+
+      /* ---------- Character counter ---------- */
+      $("#message").on("input", function(){
+        const left = MAX - this.value.length;
+        $("#charLeft").text(left);
+        if(left < 0) this.value = this.value.slice(0, MAX);
+        renderPreview();
+        updateProgress();
+      });
+
+      $("#nom, #email, #document, #categorie, #slot").on("input change", function(){
+        renderPreview();
+        updateProgress();
+      });
+      $("#consent").on("change", updateProgress);
+
+      /* ---------- Preview ---------- */
+      function renderPreview(){
+        const data = collectData(false);
+        const lines = [];
+        lines.push(`<strong>Type :</strong> ${labelType(data.typeDemarche)}`);
+        if(data.nom) lines.push(`<strong>Nom :</strong> ${escapeHtml(data.nom)}`);
+        if(data.email) lines.push(`<strong>Email :</strong> ${escapeHtml(data.email)}`);
+        if(data.typeDemarche==='doc' && data.document) lines.push(`<strong>Document :</strong> ${escapeHtml(data.document)}`);
+        if(data.typeDemarche==='issue' && data.categorie) lines.push(`<strong>Catégorie :</strong> ${escapeHtml(data.categorie)}`);
+        if(data.typeDemarche==='rdv' && data.slot) lines.push(`<strong>Créneau :</strong> ${formatDate(data.slot)}`);
+        if(data.message) lines.push(`<strong>Message :</strong><br>${nl2br(escapeHtml(data.message))}`);
+        $preview.html(lines.length? `<h3>Récapitulatif</h3><p>${lines.join("</p><p>")}</p>` : "Aucun contenu à prévisualiser pour l’instant.");
+      }
+
+      function labelType(t){
+        return t==='doc'? 'Demande de document' : t==='issue'? 'Signalement' : 'Prise de rendez-vous';
+      }
+      function nl2br(s){ return s.replace(/\n/g, '<br>'); }
+      function formatDate(v){ try{ return new Date(v).toLocaleString('fr-FR'); }catch(e){ return v; } }
+      function escapeHtml(s){ return s.replace(/[&<>"]+/g, m=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[m])); }
+
+      /* ---------- Validation ---------- */
+      function validate(){
+        let ok = true;
+        $(".error").text("");
+        const data = collectData(false);
+        if(!data.nom) { showErr('nom', 'Le nom est requis.'); ok=false; }
+        if(!data.email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) { showErr('email', 'Email invalide.'); ok=false; }
+        if(data.typeDemarche==='doc' && !data.document) { showErr('document', 'Sélectionnez un document.'); ok=false; }
+        if(data.typeDemarche==='issue' && !data.categorie) { showErr('categorie', 'Sélectionnez une catégorie.'); ok=false; }
+        if(data.typeDemarche==='rdv' && !data.slot) { showErr('slot', 'Indiquez un créneau.'); ok=false; }
+        if(!data.message || data.message.trim().length < 20) { showErr('message', 'Veuillez détailler (≥ 20 caractères).'); ok=false; }
+        if(!$("#consent").prop('checked')) { showErr('consent', 'Le consentement est requis.'); ok=false; }
+        return ok;
+      }
+      function showErr(forName, msg){ $(`.error[data-for="${forName}"]`).text(msg); }
+
+      /* ---------- Progress ---------- */
+      function updateProgress(){
+        const total = 6; // nom, email, message, consent + (1 champ selon l’onglet) + type
+        let count = 0;
+        const d = collectData(false);
+        if(d.nom) count++;
+        if(d.email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email)) count++;
+        if(d.message && d.message.trim().length >= 20) count++;
+        if($("#consent").prop('checked')) count++;
+        if(d.typeDemarche==='doc' && d.document) count++;
+        if(d.typeDemarche==='issue' && d.categorie) count++;
+        if(d.typeDemarche==='rdv' && d.slot) count++;
+        // normalize to 0..100
+        const pct = Math.min(100, Math.round((count/5)*100));
+        $("#progressBar").css('width', pct+'%');
+      }
+
+      /* ---------- Data helpers ---------- */
+      function collectData(includeMeta=true){
+        const payload = {
+          typeDemarche: $("#typeDemarche").val(),
+          nom: $("#nom").val().trim(),
+          email: $("#email").val().trim(),
+          document: $("#document").val(),
+          categorie: $("#categorie").val(),
+          slot: $("#slot").val(),
+          message: $("#message").val().trim()
+        };
+        if(includeMeta){ payload.timestamp = new Date().toISOString(); }
+        return payload;
+      }
+
+      /* ---------- Draft / Export / Print ---------- */
+      const KEY = 'rf_portail_citoyen_draft_v1';
+      $("#draftBtn").on('click', ()=>{
+        localStorage.setItem(KEY, JSON.stringify(collectData()));
+        toast('Brouillon sauvegardé localement.');
+      });
+      $("#resetBtn").on('click', ()=>{
+        if(confirm('Effacer le formulaire ?')){ $form[0].reset(); renderPreview(); updateProgress(); toast('Formulaire réinitialisé.'); }
+      });
+      $("#exportBtn").on('click', ()=>{
+        const blob = new Blob([JSON.stringify(collectData(), null, 2)], {type:'application/json'});
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = `demarche_${Date.now()}.json`; a.click();
+        URL.revokeObjectURL(url);
+      });
+      $("#printBtn").on('click', ()=>{ window.print(); });
+
+      // Load draft if exists
+      try{
+        const raw = localStorage.getItem(KEY);
+        if(raw){
+          const d = JSON.parse(raw);
+          if(d.typeDemarche){ $tabs.filter(`[data-tab="${d.typeDemarche}"]`).trigger('click'); }
+          $("#nom").val(d.nom||'');
+          $("#email").val(d.email||'');
+          $("#document").val(d.document||'');
+          $("#categorie").val(d.categorie||'');
+          $("#slot").val(d.slot||'');
+          $("#message").val(d.message||'');
+          renderPreview(); updateProgress();
+          toast('Brouillon chargé depuis votre appareil.');
+        }
+      }catch(e){ /* ignore */ }
+
+      /* ---------- Submit (Preview & guidance) ---------- */
+      $form.on('submit', function(e){
+        e.preventDefault();
+        if(!validate()) { toast('Veuillez corriger les erreurs.'); return; }
+        renderPreview();
+        toast('Aperçu prêt. Copiez/collez le récapitulatif ou exportez en JSON.');
+        // Ici, côté Forumactif, l'envoi réel se fait généralement par MP manuel.
+      });
+
+      /* ---------- Toast ---------- */
+      let toastTimer;
+      function toast(msg){
+        clearTimeout(toastTimer);
+        const $t = $("#toast");
+        $t.text(msg).fadeIn(120);
+        toastTimer = setTimeout(()=> $t.fadeOut(200), 2600);
+      }
+
+      // Initial render
+      renderPreview(); updateProgress();
+    })();
+  </script>
+</body>
+</html>
